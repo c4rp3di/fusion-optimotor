@@ -1,0 +1,63 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.optimo.tor'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.optimo.tor'
+        minSdk 26
+        targetSdk 34
+        versionCode 2
+        versionName '0.1.1'
+        // Solo móviles reales (arm64 y arm de 32 bits): sin x86 ni x86_64, que solo hacen falta en emuladores. Menos peso.
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+        }
+    }
+
+    // IMPORTANTE: debe ser la MISMA clave que firma Optimo. El permiso de control es de tipo «signature»: solo lo recibe una app firmada
+    // con la misma clave. Copia apk-build/debug.keystore del repositorio de Optimo a este (el workflow solo genera uno nuevo si no existe).
+    signingConfigs {
+        debug {
+            storeFile file("../apk-build/debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+
+    // La librería de Tor lleva código nativo: se instala extraído, que es lo más compatible.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+dependencies {
+    // Tor para Android del Guardian Project (el mismo motor que usa Orbot): servicio nativo, sin VPN ni interfaz.
+    // Ya incluye jtorctl (net.freehaven.tor.control): NO añadirlo aparte (clases duplicadas).
+    // 0.4.9.18.1 es la última publicada (la .2 figura como «UPCOMING» en su CHANGELOG).
+    implementation 'info.guardianproject:tor-android:0.4.9.18.1'
+}

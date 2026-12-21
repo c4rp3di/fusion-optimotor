@@ -62,7 +62,7 @@ jobs:
           SDK="$ANDROID_HOME"
           if [ -z "$SDK" ]; then SDK=/usr/local/lib/android/sdk; fi
           yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "build-tools;36.0.0"
           # tor-android exige compilar contra la API 37. Buscamos el nombre real del paquete (puede ser android-37 o android-37.0).
           sdkmanager --list 2>/dev/null > /tmp/sdk-list.txt || true
           echo "== Plataformas que ofrece sdkmanager =="
@@ -120,7 +120,7 @@ jobs:
           # la compilación la hace ya el Gradle fijado por el wrapper.
           WRAP_TMP="$(mktemp -d)"
           touch "$WRAP_TMP/settings.gradle"
-          (cd "$WRAP_TMP" && gradle wrapper --gradle-version 8.7 --no-daemon)
+          (cd "$WRAP_TMP" && gradle wrapper --gradle-version 9.5.0 --no-daemon)
           mkdir -p gradle
           cp -r "$WRAP_TMP/gradle/." gradle/
           cp "$WRAP_TMP/gradlew" "$WRAP_TMP/gradlew.bat" .

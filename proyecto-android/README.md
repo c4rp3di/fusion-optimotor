@@ -32,7 +32,7 @@ OptimoTor responde con el broadcast `com.optimo.tor.EVENTO` dirigido a `com.opti
 El permiso es de tipo **signature**: ambas apps deben ir firmadas con la misma clave. Copia `apk-build/debug.keystore` del repositorio de Optimo a este antes del primer build (el workflow solo genera uno nuevo si no existe). Optimo debe declarar `<uses-permission android:name="com.optimo.tor.permission.CONTROL" />` y, para poder abrirla en Android 11+, `<package android:name="com.optimo.tor" />` en `<queries>`. Instala OptimoTor antes que Optimo (si no, Android no concede el permiso hasta reinstalar Optimo).
 
 ## Compilación
-GitHub Actions (`.github/workflows/build.yml`): Java 17, AGP 8.5.0, Kotlin 1.9.24, compileSdk 37 (lo exige tor-android), targetSdk 34, minSdk 26. Una sola dependencia: `info.guardianproject:tor-android:0.4.9.18.1` (la última publicada; ya incluye `jtorctl`, no se añade aparte).
+GitHub Actions (`.github/workflows/build.yml`): Java 17, AGP 9.3.0, Gradle 9.5.0, Kotlin 2.2.21, compileSdk 37 (lo exige tor-android), targetSdk 34, minSdk 26. Una sola dependencia: `info.guardianproject:tor-android:0.4.9.18.1` (la última publicada; ya incluye `jtorctl`, no se añade aparte).
 
 La API usada (`TorService.ACTION_STATUS/ACTION_ERROR/EXTRA_STATUS/STATUS_*`, `LocalBinder.getService()`, `getInfo`, `getTorControlConnection().signal("NEWNYM")`, `getSocksPort()`, `getHttpTunnelPort()`) está contrastada con el código fuente de la librería (`TorService.java`, 0.4.9.18.x). Cómo funciona por dentro: al crearse (`bindService` con `BIND_AUTO_CREATE`) arranca Tor en un hilo, difunde `STARTING`, y `ON` cuando hay primer circuito; `SOCKSPort 9050` y `HTTPTunnelPort 8118` si están libres, y si no `auto`; control por socket Unix sin contraseña.
 

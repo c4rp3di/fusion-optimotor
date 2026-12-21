@@ -15,7 +15,7 @@
     <application
         android:allowBackup="false"
         android:icon="@android:drawable/ic_lock_lock"
-        android:label="OptimoTor"
+        android:label="OptimoTor+"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity

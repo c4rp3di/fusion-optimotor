@@ -61,11 +61,12 @@ jobs:
         run: |
           SDK="$ANDROID_HOME"
           if [ -z "$SDK" ]; then SDK=/usr/local/lib/android/sdk; fi
-          if [ -d "$SDK/platforms/android-34" ] && [ -d "$SDK/build-tools/34.0.0" ]; then
-            echo "SDK android-34 ya presente, se omite la descarga."
+          if [ -d "$SDK/platforms/android-37" ] && [ -d "$SDK/build-tools/34.0.0" ]; then
+            echo "SDK android-37 ya presente, se omite la descarga."
           else
             yes | sdkmanager --licenses > /dev/null || true
-            sdkmanager "platforms;android-34" "build-tools;34.0.0"
+            sdkmanager --list 2>/dev/null | grep -E "platforms;android-3[4-9]" || true
+            sdkmanager "platforms;android-37" "platforms;android-34" "build-tools;34.0.0"
           fi
       - name: Generar keystore debug si no existe
         working-directory: proyecto-android

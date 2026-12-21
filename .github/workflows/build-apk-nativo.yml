@@ -75,8 +75,17 @@ jobs:
           echo "Instalando $PAQ"
           sdkmanager "$PAQ"
           DIR="$SDK/platforms/${PAQ#platforms;}"
-          if [ ! -d "$SDK/platforms/android-37" ] && [ -d "$DIR" ]; then
-            ln -s "$DIR" "$SDK/platforms/android-37"
+          echo "== Contenido de $DIR =="
+          ls "$DIR" | head -20
+          echo "== package.xml original =="
+          cat "$DIR/package.xml" | head -30 || true
+          if [ "$DIR" != "$SDK/platforms/android-37" ]; then
+            # AGP 8.5 busca el paquete «platforms;android-37»: copiamos la carpeta con ese nombre y corregimos el nombre interno.
+            rm -rf "$SDK/platforms/android-37"
+            cp -r "$DIR" "$SDK/platforms/android-37"
+            sed -i "s|platforms;${PAQ#platforms;}|platforms;android-37|g" "$SDK/platforms/android-37/package.xml"
+            echo "== package.xml corregido =="
+            head -30 "$SDK/platforms/android-37/package.xml"
           fi
           ls "$SDK/platforms"
       - name: Generar keystore debug si no existe

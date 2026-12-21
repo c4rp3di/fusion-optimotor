@@ -61,13 +61,24 @@ jobs:
         run: |
           SDK="$ANDROID_HOME"
           if [ -z "$SDK" ]; then SDK=/usr/local/lib/android/sdk; fi
-          if [ -d "$SDK/platforms/android-37" ] && [ -d "$SDK/build-tools/34.0.0" ]; then
-            echo "SDK android-37 ya presente, se omite la descarga."
-          else
-            yes | sdkmanager --licenses > /dev/null || true
-            sdkmanager --list 2>/dev/null | grep -E "platforms;android-3[4-9]" || true
-            sdkmanager "platforms;android-37" "platforms;android-34" "build-tools;34.0.0"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          # tor-android exige compilar contra la API 37. Buscamos el nombre real del paquete (puede ser android-37 o android-37.0).
+          sdkmanager --list 2>/dev/null > /tmp/sdk-list.txt || true
+          echo "== Plataformas que ofrece sdkmanager =="
+          grep -E "platforms;android-" /tmp/sdk-list.txt | awk '{print $1}' | sort -u || true
+          PAQ=$(grep -oE "platforms;android-37[0-9.]*" /tmp/sdk-list.txt | sort -u | head -1 || true)
+          if [ -z "$PAQ" ]; then
+            echo "::error::sdkmanager no ofrece ninguna plataforma 37. Revisa la lista de arriba."
+            exit 1
           fi
+          echo "Instalando $PAQ"
+          sdkmanager "$PAQ"
+          DIR="$SDK/platforms/${PAQ#platforms;}"
+          if [ ! -d "$SDK/platforms/android-37" ] && [ -d "$DIR" ]; then
+            ln -s "$DIR" "$SDK/platforms/android-37"
+          fi
+          ls "$SDK/platforms"
       - name: Generar keystore debug si no existe
         working-directory: proyecto-android
         run: |

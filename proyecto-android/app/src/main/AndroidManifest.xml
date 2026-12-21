@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Permiso de control: solo apps firmadas con la misma clave (Optimo) pueden arrancar, parar o recibir el estado. -->
+    <permission
+        android:name="com.optimo.tor.permission.CONTROL"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.optimo.tor.permission.CONTROL" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@android:drawable/ic_lock_lock"
+        android:label="OptimoTor"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+
+        <activity
+            android:name=".PrincipalActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Pantalla invisible que abre Optimo (un arranque desde una app visible está permitido en segundo plano) para
+             iniciar, parar o pedir nueva identidad. Se abre con intent explícito; sin permiso de control no se puede usar. -->
+        <activity
+            android:name=".ControlActivity"
+            android:exported="true"
+            android:permission="com.optimo.tor.permission.CONTROL"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <service
+            android:name=".ServicioTor"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Proxy local de Tor para el navegador Optimo" />
+        </service>
+    </application>
+</manifest>

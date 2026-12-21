@@ -12,7 +12,7 @@ android {
         applicationId 'com.optimo.tor'
         minSdk 26
         targetSdk 34
-        versionCode 6
+        versionCode 7
         versionName '0.1.2'
         // Solo móviles reales (arm64 y arm de 32 bits): sin x86 ni x86_64, que solo hacen falta en emuladores. Menos peso.
         ndk {
@@ -50,9 +50,6 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = '17'
     }
 }
 

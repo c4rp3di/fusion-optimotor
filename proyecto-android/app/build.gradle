@@ -5,14 +5,15 @@ plugins {
 
 android {
     namespace 'com.optimo.tor'
-    compileSdk 34
+    // tor-android 0.4.9.18.1 exige compilar contra la API 37. targetSdk sigue en 34 (no cambia el comportamiento en ejecución).
+    compileSdk 37
 
     defaultConfig {
         applicationId 'com.optimo.tor'
         minSdk 26
         targetSdk 34
-        versionCode 2
-        versionName '0.1.1'
+        versionCode 3
+        versionName '0.1.2'
         // Solo móviles reales (arm64 y arm de 32 bits): sin x86 ni x86_64, que solo hacen falta en emuladores. Menos peso.
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'

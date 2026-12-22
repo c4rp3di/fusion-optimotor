@@ -37,6 +37,22 @@
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <activity
+            android:name=".AjustesActivity"
+            android:exported="false" />
+
+        <!-- Órdenes de Optimo por broadcast (DETENER, IDENTIDAD, ESTADO): solo con el permiso de control (misma firma). -->
+        <receiver
+            android:name=".ControlReceiver"
+            android:exported="true"
+            android:permission="com.optimo.tor.permission.CONTROL">
+            <intent-filter>
+                <action android:name="com.optimo.tor.DETENER" />
+                <action android:name="com.optimo.tor.IDENTIDAD" />
+                <action android:name="com.optimo.tor.ESTADO" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".ServicioTor"
             android:exported="false"

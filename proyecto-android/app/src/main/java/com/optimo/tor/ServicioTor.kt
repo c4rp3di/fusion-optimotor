@@ -40,16 +40,34 @@ class ServicioTor : Service() {
         const val EXTRA_PROGRESO = "progreso"
         const val EXTRA_SOCKS = "socks"
         const val EXTRA_HTTP = "http"
+        const val EXTRA_IP = "ip"
+        const val EXTRA_PAIS = "pais"
 
         const val PERMISO = "com.optimo.tor.permission.CONTROL"
         const val PAQUETE_OPTIMO = "com.optimo.navegador"
 
         private const val CANAL = "tor"
         private const val ID_NOTIF = 1
+
+        /** Avisa a Optimo (y solo a Optimo, y solo si tiene el permiso de control). Se puede llamar sin que el servicio esté en marcha. */
+        fun difundirEstado(ctx: Context) {
+            try {
+                val i = Intent(ACCION_EVENTO)
+                    .setPackage(PAQUETE_OPTIMO)
+                    .putExtra(EXTRA_ESTADO, EstadoTor.estado)
+                    .putExtra(EXTRA_PROGRESO, EstadoTor.progreso)
+                    .putExtra(EXTRA_SOCKS, EstadoTor.socks)
+                    .putExtra(EXTRA_HTTP, EstadoTor.http)
+                    .putExtra(EXTRA_IP, EstadoTor.ip)
+                    .putExtra(EXTRA_PAIS, EstadoTor.pais)
+                ctx.sendBroadcast(i, PERMISO)
+            } catch (e: Exception) { }
+        }
     }
 
     private val hilo = Executors.newSingleThreadScheduledExecutor()
     private var sondeo: ScheduledFuture<*>? = null
+    private var vigilante: ScheduledFuture<*>? = null
     @Volatile private var tor: TorService? = null
     private var ligado = false
     private var receptorPuesto = false
@@ -87,6 +105,7 @@ class ServicioTor : Service() {
                     // Tor se ha parado sin que lo pidiéramos: es un fallo.
                     deseado = false
                     sondeo?.cancel(false)
+                    vigilante?.cancel(false)
                     liberar()
                     poner(EstadoTor.ERROR, errorTor ?: "Tor se ha detenido")
                     stopForeground(STOP_FOREGROUND_REMOVE)
@@ -111,6 +130,7 @@ class ServicioTor : Service() {
 
     override fun onDestroy() {
         sondeo?.cancel(false)
+        vigilante?.cancel(false)
         hilo.shutdownNow()
         liberar()
         super.onDestroy()
@@ -128,7 +148,17 @@ class ServicioTor : Service() {
         EstadoTor.progreso = 0
         EstadoTor.socks = 0
         EstadoTor.http = 0
+        EstadoTor.ip = ""
+        EstadoTor.pais = ""
+        EstadoTor.aviso = ""
         poner(EstadoTor.INICIANDO)
+        try {
+            ConfigTor.escribir(this)
+        } catch (e: Exception) {
+            deseado = false
+            poner(EstadoTor.ERROR, "No se pudo preparar la configuración de Tor")
+            return
+        }
         try {
             if (!receptorPuesto) {
                 val f = IntentFilter(TorService.ACTION_STATUS)
@@ -174,25 +204,81 @@ class ServicioTor : Service() {
         EstadoTor.socks = maxOf(socks, 0)
         EstadoTor.http = maxOf(http, 0)
         sondeo?.cancel(false)
-        if (EstadoTor.estado != EstadoTor.CONECTADO) poner(EstadoTor.CONECTADO)
+        if (EstadoTor.estado != EstadoTor.CONECTADO) {
+            EstadoTor.desde = System.currentTimeMillis()
+            poner(EstadoTor.CONECTADO)
+            vigilante?.cancel(false)
+            vigilante = hilo.scheduleWithFixedDelay({ vigilar() }, 2, 2, TimeUnit.SECONDS)
+            hilo.execute { consultarSalida() }
+        }
+    }
+
+    /** Cada 2 s con Tor conectado y la pantalla visible: tráfico y circuitos. Con la pantalla oculta no se hace nada. */
+    private fun vigilar() {
+        val t = tor ?: return
+        if (EstadoTor.estado != EstadoTor.CONECTADO || !EstadoTor.pantallaVisible) return
+        EstadoTor.bytesLeidos = t.getInfo("traffic/read")?.trim()?.toLongOrNull() ?: EstadoTor.bytesLeidos
+        EstadoTor.bytesEscritos = t.getInfo("traffic/written")?.trim()?.toLongOrNull() ?: EstadoTor.bytesEscritos
+        val c = t.getInfo("circuit-status")
+        if (c != null) EstadoTor.circuitos = c.lines().count { it.contains(" BUILT") }
+    }
+
+    /** Averigua la IP y el país por los que sale Tor (pidiéndolo a través de Tor). Bloquea: ejecutar en el hilo de fondo. */
+    private fun consultarSalida() {
+        val socks = EstadoTor.socks
+        if (socks <= 0 || EstadoTor.estado != EstadoTor.CONECTADO) return
+        EstadoTor.consultando = true
+        try {
+            val ip = Salida.ip(socks)
+            if (ip != null) {
+                EstadoTor.ip = ip
+                val cc = tor?.getInfo("ip-to-country/" + ip)?.trim() ?: ""
+                EstadoTor.pais = ConfigTor.nombrePais(cc)
+            } else {
+                EstadoTor.aviso = "No se pudo averiguar la IP de salida"
+            }
+        } catch (e: Exception) {
+            EstadoTor.aviso = "No se pudo averiguar la IP de salida"
+        } finally {
+            EstadoTor.consultando = false
+        }
+        actualizarNotificacion()
+        difundir()
     }
 
     private fun identidad() {
         val t = tor ?: return
+        if (EstadoTor.estado != EstadoTor.CONECTADO) return
+        val ahora = System.currentTimeMillis()
+        if (ahora - EstadoTor.ultimaIdentidad < 10000L) {
+            EstadoTor.aviso = "Espera unos segundos entre cambios de identidad"
+            actualizarNotificacion()
+            return
+        }
+        EstadoTor.ultimaIdentidad = ahora
         hilo.execute {
             try {
+                EstadoTor.ipAntes = EstadoTor.ip
+                EstadoTor.paisAntes = EstadoTor.pais
                 t.torControlConnection?.signal("NEWNYM")
-                EstadoTor.mensaje = "Identidad nueva solicitada"
+                EstadoTor.aviso = "Identidad nueva pedida. Comprobando la nueva salida…"
+                actualizarNotificacion()
+                Thread.sleep(2500)
+                consultarSalida()
+                EstadoTor.aviso = if (EstadoTor.ip.isNotEmpty() && EstadoTor.ip != EstadoTor.ipAntes) "Salida cambiada"
+                else "La salida sigue igual (Tor a veces reutiliza el mismo nodo): prueba otra vez"
             } catch (e: Exception) {
-                EstadoTor.mensaje = "No se pudo cambiar de identidad"
+                EstadoTor.aviso = "No se pudo cambiar de identidad"
             }
             actualizarNotificacion()
+            difundir()
         }
     }
 
     private fun detener() {
         deseado = false
         sondeo?.cancel(false)
+        vigilante?.cancel(false)
         poner(EstadoTor.DETENIENDO)
         liberar()
         poner(EstadoTor.APAGADO)
@@ -222,17 +308,8 @@ class ServicioTor : Service() {
         difundir()
     }
 
-    /** Avisa a Optimo (y solo a Optimo, y solo si tiene el permiso de control). */
     private fun difundir() {
-        try {
-            val i = Intent(ACCION_EVENTO)
-                .setPackage(PAQUETE_OPTIMO)
-                .putExtra(EXTRA_ESTADO, EstadoTor.estado)
-                .putExtra(EXTRA_PROGRESO, EstadoTor.progreso)
-                .putExtra(EXTRA_SOCKS, EstadoTor.socks)
-                .putExtra(EXTRA_HTTP, EstadoTor.http)
-            sendBroadcast(i, PERMISO)
-        } catch (e: Exception) { }
+        difundirEstado(this)
     }
 
     private fun crearCanal() {
@@ -253,8 +330,9 @@ class ServicioTor : Service() {
     }
 
     private fun notificacion(): Notification {
+        val salida = if (Ajustes(this).notifSalida) EstadoTor.salidaTexto() else ""
         val texto = when (EstadoTor.estado) {
-            EstadoTor.CONECTADO -> "Conectado · proxy en 127.0.0.1:" + (if (EstadoTor.http > 0) EstadoTor.http else EstadoTor.socks)
+            EstadoTor.CONECTADO -> "Conectado · SOCKS 127.0.0.1:" + EstadoTor.socks + (if (salida.isNotEmpty()) "\nSalida: $salida" else "")
             EstadoTor.INICIANDO -> "Conectando… " + EstadoTor.progreso + " %"
             EstadoTor.DETENIENDO -> "Deteniendo…"
             EstadoTor.ERROR -> EstadoTor.mensaje.ifEmpty { "Error" }
@@ -264,13 +342,18 @@ class ServicioTor : Service() {
         val parar = PendingIntent.getService(
             this, 1, Intent(this, ServicioTor::class.java).setAction(ACCION_DETENER), PendingIntent.FLAG_IMMUTABLE
         )
-        return Notification.Builder(this, CANAL)
+        val nueva = PendingIntent.getService(
+            this, 2, Intent(this, ServicioTor::class.java).setAction(ACCION_IDENTIDAD), PendingIntent.FLAG_IMMUTABLE
+        )
+        val b = Notification.Builder(this, CANAL)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentTitle("OptimoTor")
-            .setContentText(texto)
+            .setContentText(texto.lines().first())
+            .setStyle(Notification.BigTextStyle().bigText(texto))
             .setContentIntent(abrir)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Detener", parar).build())
-            .build()
+        if (EstadoTor.estado == EstadoTor.CONECTADO) b.addAction(Notification.Action.Builder(null, "Nueva identidad", nueva).build())
+        b.addAction(Notification.Action.Builder(null, "Detener", parar).build())
+        return b.build()
     }
 }

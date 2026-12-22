@@ -32,12 +32,12 @@ OptimoTor responde con el broadcast `com.optimo.tor.EVENTO` dirigido a `com.opti
 El permiso es de tipo **signature**: ambas apps deben ir firmadas con la misma clave. Copia `apk-build/debug.keystore` del repositorio de Optimo a este antes del primer build (el workflow solo genera uno nuevo si no existe). Optimo debe declarar `<uses-permission android:name="com.optimo.tor.permission.CONTROL" />` y, para poder abrirla en Android 11+, `<package android:name="com.optimo.tor" />` en `<queries>`. Instala OptimoTor antes que Optimo (si no, Android no concede el permiso hasta reinstalar Optimo).
 
 ## Compilación
-GitHub Actions (`.github/workflows/build.yml`): Java 17, AGP 9.3.0, Gradle 9.5.0, Kotlin 2.2.21, compileSdk 37 (lo exige tor-android), targetSdk 34, minSdk 26. Una sola dependencia: `info.guardianproject:tor-android:0.4.9.18.1` (la última publicada; ya incluye `jtorctl`, no se añade aparte).
+GitHub Actions (`.github/workflows/build.yml`): Java 17, AGP 9.3.0, Gradle 9.5.0, Kotlin integrado en AGP, compileSdk 37.2 (lo exige tor-android), targetSdk 34, minSdk 26. Una sola dependencia: `info.guardianproject:tor-android:0.4.9.18.1` (la última publicada; ya incluye `jtorctl`, no se añade aparte).
 
 La API usada (`TorService.ACTION_STATUS/ACTION_ERROR/EXTRA_STATUS/STATUS_*`, `LocalBinder.getService()`, `getInfo`, `getTorControlConnection().signal("NEWNYM")`, `getSocksPort()`, `getHttpTunnelPort()`) está contrastada con el código fuente de la librería (`TorService.java`, 0.4.9.18.x). Cómo funciona por dentro: al crearse (`bindService` con `BIND_AUTO_CREATE`) arranca Tor en un hilo, difunde `STARTING`, y `ON` cuando hay primer circuito; `SOCKSPort 9050` y `HTTPTunnelPort 8118` si están libres, y si no `auto`; control por socket Unix sin contraseña.
 
 Estado: **sin compilar ni probar**. Si falla:
-- *«Unsupported class file major version»* / error de D8: la librería está compilada con JDK 24 y AGP 9; subir AGP (y Gradle en el workflow) a una versión más reciente.
+- Si el build falla por la versión de AGP o de Gradle, pasa el informe de Actions.
 - Android 8 y 9 (API 26–28): la 0.4.9.18.1 tiene un fallo conocido de `FileObserver` que cierra la app; lo corrige la 0.4.9.18.2 cuando se publique (cambiar el número de versión en `app/build.gradle`).
 
 ## Pruebas pendientes

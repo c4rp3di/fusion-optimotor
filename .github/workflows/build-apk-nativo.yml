@@ -63,30 +63,17 @@ jobs:
           if [ -z "$SDK" ]; then SDK=/usr/local/lib/android/sdk; fi
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platforms;android-34" "build-tools;34.0.0" "build-tools;36.0.0"
-          # tor-android exige compilar contra la API 37. Buscamos el nombre real del paquete (puede ser android-37 o android-37.0).
+          # tor-android exige compilar contra la API 37.2 (AGP 9 busca el paquete «platforms;android-37.2»).
           sdkmanager --list 2>/dev/null > /tmp/sdk-list.txt || true
           echo "== Plataformas que ofrece sdkmanager =="
           grep -E "platforms;android-" /tmp/sdk-list.txt | awk '{print $1}' | sort -u || true
-          PAQ=$(grep -oE "platforms;android-37[0-9.]*" /tmp/sdk-list.txt | sort -u | head -1 || true)
+          PAQ=$(grep -oE "platforms;android-37\.[0-9]+" /tmp/sdk-list.txt | sort -uV | tail -1 || true)
           if [ -z "$PAQ" ]; then
-            echo "::error::sdkmanager no ofrece ninguna plataforma 37. Revisa la lista de arriba."
+            echo "::error::sdkmanager no ofrece ninguna plataforma 37.x. Revisa la lista de arriba."
             exit 1
           fi
           echo "Instalando $PAQ"
           sdkmanager "$PAQ"
-          DIR="$SDK/platforms/${PAQ#platforms;}"
-          echo "== Contenido de $DIR =="
-          ls "$DIR" | head -20
-          echo "== package.xml original =="
-          cat "$DIR/package.xml" | head -30 || true
-          if [ "$DIR" != "$SDK/platforms/android-37" ]; then
-            # AGP 8.5 busca el paquete «platforms;android-37»: copiamos la carpeta con ese nombre y corregimos el nombre interno.
-            rm -rf "$SDK/platforms/android-37"
-            cp -r "$DIR" "$SDK/platforms/android-37"
-            sed -i "s|platforms;${PAQ#platforms;}|platforms;android-37|g" "$SDK/platforms/android-37/package.xml"
-            echo "== package.xml corregido =="
-            head -30 "$SDK/platforms/android-37/package.xml"
-          fi
           ls "$SDK/platforms"
       - name: Generar keystore debug si no existe
         working-directory: proyecto-android

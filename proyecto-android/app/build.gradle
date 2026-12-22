@@ -17,8 +17,8 @@ android {
         applicationId = 'com.optimo.tor'
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = '0.1.2'
+        versionCode = 4
+        versionName = '0.2.0'
         // Solo móviles reales (arm64 y arm de 32 bits): sin x86 ni x86_64, que solo hacen falta en emuladores. Menos peso.
         ndk {
             abiFilters.addAll(['arm64-v8a', 'armeabi-v7a'])
